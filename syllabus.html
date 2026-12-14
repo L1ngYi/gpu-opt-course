@@ -1,0 +1,746 @@
+<!doctype html>
+<html lang="zh-CN"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="description" content="从矩阵乘开始，九讲依次讨论访存、计算、调度、精度与融合。前两讲已完成，可以对照代码和实测数据逐轮复现。">
+<meta name="theme-color" content="#fcfcfb" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#1a1a19" media="(prefers-color-scheme: dark)">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%231c5cab'/%3E%3Cpath d='M10 9h12M10 15h12M10 21h8' stroke='white' stroke-width='2.4' stroke-linecap='round'/%3E%3C/svg%3E">
+<script>var d=document.documentElement;try{var s=localStorage,t=s.getItem('reports-theme'),m=s.getItem('reports-measure');if(t==='light'||t==='dark')d.setAttribute('data-theme',t);if(m==='wide')d.setAttribute('data-measure','wide')}catch(e){}</script>
+<link rel="stylesheet" href="site.css?v=202612150126">
+<title>GPU Kernel 优化系列 · 课程大纲</title>
+</head><body>
+<div class="progress" aria-hidden="true"><span id="progress-bar"></span></div>
+<header class="topbar">
+  <a class="pill icon-btn" href="./" aria-label="课程首页"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M10 3 5 8l5 5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></a>
+  <a class="tb-title" href="#top">GPU Kernel 优化系列 · 课程大纲</a>
+  <button type="button" class="pill" id="toc-open" aria-controls="rail" aria-expanded="false"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5 4h11M2.5 8h11M2.5 12h7" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>目录</button>
+  <button type="button" class="pill icon-btn" data-theme-toggle><svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6.25" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M8 1.75a6.25 6.25 0 0 1 0 12.5z" fill="currentColor"/></svg></button>
+</header>
+<div class="shell">
+  <aside class="rail" id="rail" aria-label="目录">
+    <div class="rail-head"><a class="home" href="./"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M10 3 5 8l5 5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>课程首页</a><a class="rt" href="#top">GPU Kernel 优化系列 · 课程大纲</a></div>
+    <nav class="toc" aria-label="目录"><ol><li><a href="#1-%E8%BF%99%E9%97%A8%E8%AF%BE%E6%80%8E%E4%B9%88%E4%B8%8A"><span class="n">1</span><span class="t">这门课怎么上</span></a></li><li><a href="#2-%E8%BF%9B%E5%BA%A6%E4%B8%80%E8%A7%88"><span class="n">2</span><span class="t">进度一览</span></a></li><li><a href="#3-%E5%90%84%E8%AE%B2%E5%AE%89%E6%8E%92"><span class="n">3</span><span class="t">各讲安排</span></a><ol><li><a href="#%E7%AC%AC-1-%E8%AE%B2--sgemm-%E4%BB%8E%E9%9B%B6%E4%BC%98%E5%8C%96a100%E5%B7%B2%E5%AE%8C%E6%88%90">第 1 讲 · SGEMM 从零优化（A100，已完成）</a></li><li><a href="#%E7%AC%AC-2-%E8%AE%B2--tensor-core-%E4%B8%8E%E5%BC%82%E6%AD%A5%E6%B5%81%E6%B0%B4a100%E5%B7%B2%E5%AE%8C%E6%88%90">第 2 讲 · Tensor Core 与异步流水（A100，已完成）</a></li><li><a href="#%E7%AC%AC-3-%E8%AE%B2--hopper-%E4%B8%8A%E7%9A%84-gemmh100">第 3 讲 · Hopper 上的 GEMM（H100）</a></li><li><a href="#%E7%AC%AC-4-%E8%AE%B2--%E8%AE%BF%E5%AD%98%E5%8F%97%E9%99%90%E7%AE%97%E5%AD%90%E5%BD%92%E7%BA%A6rmsnorm-%E4%B8%8E-softmaxa100">第 4 讲 · 访存受限算子：归约、RMSNorm 与 softmax（A100）</a></li><li><a href="#%E7%AC%AC-5-%E8%AE%B2--%E8%B0%83%E5%BA%A6%E4%B8%8E%E8%B4%9F%E8%BD%BD%E5%9D%87%E8%A1%A1a100--h100">第 5 讲 · 调度与负载均衡（A100 / H100）</a></li><li><a href="#%E7%AC%AC-6-%E8%AE%B2--%E6%95%B0%E5%80%BC%E4%B8%8E%E7%B2%BE%E5%BA%A6h100--rtx-5090">第 6 讲 · 数值与精度（H100 / RTX 5090）</a></li><li><a href="#%E7%AC%AC-7-%E8%AE%B2--%E7%AE%97%E5%AD%90%E8%9E%8D%E5%90%88h100">第 7 讲 · 算子融合（H100）</a></li><li><a href="#%E7%AC%AC-8-%E8%AE%B2--amd-%E4%B8%8E%E6%B5%B7%E5%85%89-dcumi210--dcu">第 8 讲 · AMD 与海光 DCU（MI210 / DCU）</a></li><li><a href="#%E7%AC%AC-9-%E8%AE%B2--blackwell-%E4%B8%8E%E5%85%B6%E4%BB%96%E6%9E%B6%E6%9E%84%E5%8F%AA%E8%AE%B2%E5%8E%9F%E7%90%86">第 9 讲 · Blackwell 与其他架构（只讲原理）</a></li></ol></li><li><a href="#4-%E9%A1%BA%E5%BA%8F%E4%B8%8E%E7%A1%AC%E4%BB%B6"><span class="n">4</span><span class="t">顺序与硬件</span></a></li><li><a href="#%E9%99%84%E5%BD%95-a%E4%BC%98%E5%8C%96%E7%82%B9%E7%BC%96%E5%8F%B7%E5%AF%B9%E7%85%A7"><span class="n">A</span><span class="t">优化点编号对照</span></a></li></ol></nav>
+    <div class="rail-foot"><a href="./">GPU Kernel 优化课程</a><span class="rf-btns"><button type="button" class="pill measure-btn" data-measure-toggle><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M1.75 8h12.5M4.5 5.25 1.75 8l2.75 2.75M11.5 5.25 14.25 8l-2.75 2.75" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg><span class="lbl">宽版</span></button><button type="button" class="pill" data-theme-toggle><svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6.25" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M8 1.75a6.25 6.25 0 0 1 0 12.5z" fill="currentColor"/></svg><span class="lbl">深色</span></button></span></div>
+  </aside>
+  <main class="doc" id="top">
+    <header class="doc-head"><p class="kicker"><span>2026-12-14</span><span>约 8 分钟</span></p><h1>GPU Kernel 优化系列 · 课程大纲</h1></header>
+    <div class="doc-body">
+<p>从矩阵乘开始，九讲依次讨论访存、计算、调度、精度与融合。前两讲已完成，可以对照代码和实测数据逐轮复现。</p>
+<h2 id="1-这门课怎么上"><span class="secno">1</span>这门课怎么上<a class="anchor" href="#1-这门课怎么上" aria-label="本节链接">#</a></h2>
+<p><strong>每一讲是一篇完整的优化记录。</strong> 从一个能跑通的朴素版本开始，每一轮只改一处，用测量和 profiler 的数据决定下一轮做什么，最后把各轮汇成一张迭代总表。读者跟着做完，应该能复现每一级提速，并解释它从哪里来。</p>
+<p><strong>每一轮有固定的五样东西：</strong> 这一步需要的硬件背景知识；改动前后的代码；性能与精度（时间、MFU 或 MBU、rel_error）；NCU 报告里能证明瓶颈的部分；编译器做了什么、没做什么（对照 SASS）。</p>
+<p>表中编号与进度图、附录一一对应。标为“基础项”的小节介绍读懂实验需要的硬件概念与测量方法。 <strong>判断标准。</strong> 计算受限的算子看 MFU（实际算力占峰值的比例），访存受限的看 MBU（实际显存带宽占峰值的比例），两者都要求精度符合预设要求。</p>
+<h2 id="2-进度一览"><span class="secno">2</span>进度一览<a class="anchor" href="#2-进度一览" aria-label="本节链接">#</a></h2>
+<figure class="fig map-fig">
+<div class="map" role="img" aria-label="45 个优化点按九讲分组：第 1 讲的 A1 到 A5、第 2 讲的 A6 与 A7 已完成，其余计划实测，第 9 讲的 5 个只讲原理"><div><span class="lbl">第 1 讲 SGEMM</span><span class="chips"><i class="done" title="A1 全局访存合并（已完成）">A1</i><i class="done" title="A2 向量化访存（已完成）">A2</i><i class="done" title="A3 shared memory 分块（已完成）">A3</i><i class="done" title="A4 bank conflict（已完成）">A4</i><i class="done" title="A5 寄存器分块（已完成）">A5</i></span></div><div><span class="lbl">第 2 讲 Tensor Core</span><span class="chips"><i class="done" title="A6 Tensor Core（mma.sync）（已完成）">A6</i><i class="done" title="A7 双缓冲与 cp.async 多级流水（已完成）">A7</i></span></div><div><span class="lbl">第 3 讲 Hopper GEMM</span><span class="chips"><i class="plan" title="A8 TMA + warp specialization（计划实测）">A8</i><i class="plan" title="A9 ping-pong 与 epilogue 重叠（计划实测）">A9</i><i class="plan" title="A10 persistent + tile 光栅化（计划实测）">A10</i><i class="plan" title="E4 TMA multicast / DSMEM（计划实测）">E4</i></span></div><div><span class="lbl">第 4 讲 访存受限算子</span><span class="chips"><i class="plan" title="B1 访存在途量（Little 定律）（计划实测）">B1</i><i class="plan" title="B2 warp shuffle 归约（计划实测）">B2</i><i class="plan" title="B3 online softmax（计划实测）">B3</i><i class="plan" title="B5 exp_emulate（计划实测）">B5</i></span></div><div><span class="lbl">第 5 讲 调度</span><span class="chips"><i class="plan" title="C1 split-K（计划实测）">C1</i><i class="plan" title="C2 stream-K（计划实测）">C2</i><i class="plan" title="C3 波次量化与非 2 的幂 tile（计划实测）">C3</i><i class="plan" title="C4 tile 大小的三方拉扯（计划实测）">C4</i><i class="plan" title="C5 swap_ab（计划实测）">C5</i><i class="plan" title="C6 split-KV（Flash-Decoding）（计划实测）">C6</i><i class="plan" title="C7 lpt 降序发射（计划实测）">C7</i></span></div><div><span class="lbl">第 6 讲 数值与精度</span><span class="chips"><i class="plan" title="B4 TILE_K 精度-性能权衡（计划实测）">B4</i><i class="plan" title="D1 FP8 两级累加（计划实测）">D1</i><i class="plan" title="D2 split_emulate（3xTF32）（计划实测）">D2</i><i class="plan" title="D3 FFMA yield/reuse 位（计划实测）">D3</i><i class="plan" title="D4 cond_rescale（计划实测）">D4</i></span></div><div><span class="lbl">第 7 讲 融合</span><span class="chips"><i class="plan" title="E1 多路 GEMM 融合（FPA / K-Concat）（计划实测）">E1</i><i class="plan" title="E2 epilogue 融合（计划实测）">E2</i><i class="plan" title="E3 b2b_gemm（计划实测）">E3</i></span></div><div><span class="lbl">第 8 讲 AMD / 海光 DCU</span><span class="chips"><i class="plan" title="F1 cp_async（计划实测）">F1</i><i class="plan" title="F2 idxen cache 窗口（计划实测）">F2</i><i class="plan" title="F3 ds_read_m32x16 + LDS swizzle（计划实测）">F3</i><i class="plan" title="F4 LDS 三级流水（计划实测）">F4</i><i class="plan" title="F5 寄存器流水级（计划实测）">F5</i><i class="plan" title="F6 K 循环展开（计划实测）">F6</i><i class="plan" title="F7 wave 分工与 mmac 优先级（计划实测）">F7</i><i class="plan" title="F8 寄存器节省五条（计划实测）">F8</i><i class="plan" title="F9 因果调度（计划实测）">F9</i><i class="plan" title="F10 xcd_remap（计划实测）">F10</i></span></div><div><span class="lbl">第 9 讲 只讲原理</span><span class="chips"><i class="theory" title="G1 2-CTA UMMA / TMEM（只讲原理）">G1</i><i class="theory" title="G2 Cluster Launch Control（只讲原理）">G2</i><i class="theory" title="G3 seesaw 调度（只讲原理）">G3</i><i class="theory" title="G4 dsm_crossover（只讲原理）">G4</i><i class="theory" title="G5 昇腾 1C2V 顺序管线（只讲原理）">G5</i></span></div></div><div class="map-key"><span><i class="done"></i>已完成</span><span><i class="plan"></i>计划实测</span><span><i class="theory"></i>只讲原理</span></div>
+<figcaption>每个格子是清单里的一个优化点，悬停可以看到名称。每一讲另有若干基础项，不在图中。第 8 讲能否实测取决于能不能用上相应的机器。</figcaption>
+</figure>
+
+<h2 id="3-各讲安排"><span class="secno">3</span>各讲安排<a class="anchor" href="#3-各讲安排" aria-label="本节链接">#</a></h2>
+<h3 id="第-1-讲--sgemm-从零优化a100已完成">第 1 讲 · SGEMM 从零优化（A100，已完成）<a class="anchor" href="#第-1-讲--sgemm-从零优化a100已完成" aria-label="本节链接">#</a></h3>
+<p><strong>目标：</strong> 学会用 Roofline 判断算子类型，读懂 NCU 报告最重要的几部分，把一个朴素的 FP32 矩阵乘一步步推到 cuBLAS 的 85%。<strong>主线算子：</strong> 4096³ 的 SGEMM。全文见<a href="lecture-1-sgemm.html">《第 1 讲 · SGEMM 从零优化》</a>。</p>
+<div class="tscroll"><table>
+<thead>
+<tr>
+<th>小节</th>
+<th>内容</th>
+<th>对应</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>准备</td>
+<td>线程、warp、SM；存储层次；FP32 峰值怎么算</td>
+<td>基础项</td>
+</tr>
+<tr>
+<td>准备</td>
+<td>Roofline 与算存比：GEMM 为什么是计算受限</td>
+<td>基础项</td>
+</tr>
+<tr>
+<td>准备</td>
+<td>测量方法：MFU、MBU、rel_error；NCU 的使用和阅读顺序</td>
+<td>基础项</td>
+</tr>
+<tr>
+<td>第 0 轮</td>
+<td>朴素实现，定位 L1 瓶颈</td>
+<td>基础项</td>
+</tr>
+<tr>
+<td>第 1 轮</td>
+<td>访存合并：sector、cache line、wavefront</td>
+<td>A1</td>
+</tr>
+<tr>
+<td>第 2 轮</td>
+<td>shared memory 分块；SM 怎么发射指令</td>
+<td>A3</td>
+</tr>
+<tr>
+<td>第 3、4 轮</td>
+<td>寄存器分块；occupancy 与延迟隐藏</td>
+<td>A5</td>
+</tr>
+<tr>
+<td>第 5 轮</td>
+<td>向量化访存；编译器何时能自动合并</td>
+<td>A2</td>
+</tr>
+<tr>
+<td>第 6 轮</td>
+<td>bank conflict、padding 与 swizzle；一个被推翻的假设</td>
+<td>A4</td>
+</tr>
+<tr>
+<td>收尾</td>
+<td>与 cuBLAS 对比停顿原因：搬运与计算没有重叠</td>
+<td>基础项，引出第 2 讲</td>
+</tr>
+<tr>
+<td>附录 C</td>
+<td>提前看的背景知识：浮点格式与存储、CUDA event 计时、Ampere 架构（为第 8 讲对照做准备）、Roofline、MFU 与 MBU</td>
+<td>基础项</td>
+</tr>
+</tbody>
+</table></div>
+<h3 id="第-2-讲--tensor-core-与异步流水a100已完成">第 2 讲 · Tensor Core 与异步流水（A100，已完成）<a class="anchor" href="#第-2-讲--tensor-core-与异步流水a100已完成" aria-label="本节链接">#</a></h3>
+<p><strong>目标：</strong> 补上第 1 讲留下的缺口，让搬运和计算重叠；再把 GEMM 搬到 Tensor Core 上。<strong>主线算子：</strong> 先接着第 1 讲的 K5 做 FP32 的 SGEMM，再从零写一个 FP16 的 HGEMM，都与 cuBLAS 对照。全文见<a href="lecture-2-tensorcore.html">《第 2 讲 · 让搬运和计算重叠》</a>。</p>
+<div class="tscroll"><table>
+<thead>
+<tr>
+<th>小节</th>
+<th>内容</th>
+<th>对应</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>准备</td>
+<td>两套峰值（FP32 19.5 / Tensor Core 312 TFLOPS）与 FP16 下的误差口径</td>
+<td>基础项</td>
+</tr>
+<tr>
+<td>A 部分第 1 轮</td>
+<td>双缓冲：提前发出下一块的读，算完再写进另一份 shared memory</td>
+<td>A7</td>
+</tr>
+<tr>
+<td>A 部分第 2 轮</td>
+<td><code>cp.async</code>：一次被推翻的假设——转置的那一路用不了它</td>
+<td>A7</td>
+</tr>
+<tr>
+<td>A 部分第 3 轮</td>
+<td>回头检验第 1 讲的 swizzle：瓶颈变了，结论也变了</td>
+<td>A4（接第 1 讲）</td>
+</tr>
+<tr>
+<td>B 部分第 4 轮</td>
+<td>WMMA 入门；Tensor Core 让 Roofline 的拐点从 9.6 右移到 153</td>
+<td>A6</td>
+</tr>
+<tr>
+<td>B 部分第 5 轮</td>
+<td>shared memory 分块：显存流量降 11 倍</td>
+<td>A3（接第 1 讲）</td>
+</tr>
+<tr>
+<td>B 部分第 6 轮</td>
+<td><code>mma.sync</code> m16n8k16 与 <code>ldmatrix</code>：片段的数据布局</td>
+<td>A6</td>
+</tr>
+<tr>
+<td>B 部分第 7 轮</td>
+<td>shared memory 的 XOR swizzle：同一个改动，这次提速 56%</td>
+<td>A4</td>
+</tr>
+<tr>
+<td>B 部分第 8 轮</td>
+<td><code>cp.async</code> 多级流水；级数被 shared memory 容量卡住的拐点</td>
+<td>A7</td>
+</tr>
+<tr>
+<td>收尾</td>
+<td>与 cuBLAS 比指令构成：同样多的 HMMA，总指令差 3.6 倍</td>
+<td>基础项，引出第 3 讲</td>
+</tr>
+</tbody>
+</table></div>
+<h3 id="第-3-讲--hopper-上的-gemmh100">第 3 讲 · Hopper 上的 GEMM（H100）<a class="anchor" href="#第-3-讲--hopper-上的-gemmh100" aria-label="本节链接">#</a></h3>
+<p><strong>目标：</strong> 用 H100 的新硬件重写 GEMM 主循环，理解生产库为什么采用 warp specialization。<strong>主线算子：</strong> FP16/BF16 GEMM，带 bias 与激活的 epilogue。</p>
+<div class="tscroll"><table>
+<thead>
+<tr>
+<th>小节</th>
+<th>内容</th>
+<th>对应</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1</td>
+<td>H100 的新特性：TMA、mbarrier、cluster 与 DSMEM、WGMMA、<code>setmaxnreg</code></td>
+<td>基础项</td>
+</tr>
+<tr>
+<td>2</td>
+<td>TMA + mbarrier + warp specialization 的生产者-消费者环</td>
+<td>A8</td>
+</tr>
+<tr>
+<td>3</td>
+<td>ping-pong 与 cooperative 两种排布，epilogue 与主循环重叠</td>
+<td>A9</td>
+</tr>
+<tr>
+<td>4</td>
+<td>persistent kernel 与 tile 光栅化：提高 L2 复用，摊销 launch</td>
+<td>A10</td>
+</tr>
+<tr>
+<td>5</td>
+<td>TMA multicast 与 cluster 内 DSMEM 共享</td>
+<td>E4</td>
+</tr>
+</tbody>
+</table></div>
+<h3 id="第-4-讲--访存受限算子归约rmsnorm-与-softmaxa100">第 4 讲 · 访存受限算子：归约、RMSNorm 与 softmax（A100）<a class="anchor" href="#第-4-讲--访存受限算子归约rmsnorm-与-softmaxa100" aria-label="本节链接">#</a></h3>
+<p><strong>目标：</strong> 换到 Roofline 的另一端，学会用 MBU 衡量访存受限的算子，理解"在途访存量"。<strong>主线算子：</strong> 求和归约、RMSNorm、softmax。</p>
+<div class="tscroll"><table>
+<thead>
+<tr>
+<th>小节</th>
+<th>内容</th>
+<th>对应</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1</td>
+<td>访存受限算子的判断与 MBU；显存带宽的实测上限</td>
+<td>基础项</td>
+</tr>
+<tr>
+<td>2</td>
+<td>Little 定律与在途访存量：grid-stride 循环、ILP 展开</td>
+<td>B1</td>
+</tr>
+<tr>
+<td>3</td>
+<td>warp shuffle 归约与 shared memory 归约</td>
+<td>B2</td>
+</tr>
+<tr>
+<td>4</td>
+<td>online softmax：三趟变一趟</td>
+<td>B3</td>
+</tr>
+<tr>
+<td>5</td>
+<td><code>exp_emulate</code>：用 FMA 多项式代替 MUFU</td>
+<td>B5</td>
+</tr>
+</tbody>
+</table></div>
+<h3 id="第-5-讲--调度与负载均衡a100--h100">第 5 讲 · 调度与负载均衡（A100 / H100）<a class="anchor" href="#第-5-讲--调度与负载均衡a100--h100" aria-label="本节链接">#</a></h3>
+<p><strong>目标：</strong> 理解 tile 怎么切、怎么排决定了有多少 SM 在干活，解释第 1 讲里 2048³ 上 K4 反而变慢的现象。<strong>主线算子：</strong> 不同形状的 GEMM（方阵、瘦长、小 M），以及 decode 阶段的 attention。</p>
+<div class="tscroll"><table>
+<thead>
+<tr>
+<th>小节</th>
+<th>内容</th>
+<th>对应</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1</td>
+<td>波次与末轮效应：线程块数、每 SM 驻留数与利用率</td>
+<td>基础项</td>
+</tr>
+<tr>
+<td>2</td>
+<td>tile 大小、复用与末轮的三方拉扯</td>
+<td>C4</td>
+</tr>
+<tr>
+<td>3</td>
+<td>波次量化与非 2 的幂 tile</td>
+<td>C3</td>
+</tr>
+<tr>
+<td>4</td>
+<td>split-K 与 stream-K</td>
+<td>C1、C2</td>
+</tr>
+<tr>
+<td>5</td>
+<td>小 M 的 decode GEMM：<code>swap_ab</code></td>
+<td>C5</td>
+</tr>
+<tr>
+<td>6</td>
+<td>split-KV 与 Flash-Decoding；causal、varlen 下按预计时长降序发射</td>
+<td>C6、C7</td>
+</tr>
+</tbody>
+</table></div>
+<h3 id="第-6-讲--数值与精度h100--rtx-5090">第 6 讲 · 数值与精度（H100 / RTX 5090）<a class="anchor" href="#第-6-讲--数值与精度h100--rtx-5090" aria-label="本节链接">#</a></h3>
+<p><strong>目标：</strong> 理解精度要求如何限制可用的优化，学会在精度和性能之间做量化的取舍。<strong>主线算子：</strong> FP8 GEMM、长归约链、online softmax。</p>
+<div class="tscroll"><table>
+<thead>
+<tr>
+<th>小节</th>
+<th>内容</th>
+<th>对应</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1</td>
+<td>浮点格式与累加误差：FP32、TF32、BF16、FP16、FP8、FP4</td>
+<td>基础项</td>
+</tr>
+<tr>
+<td>2</td>
+<td>确定性与逐位一致：哪些优化会改变求和顺序</td>
+<td>基础项</td>
+</tr>
+<tr>
+<td>3</td>
+<td>长归约链的 TILE_K 精度-性能权衡</td>
+<td>B4</td>
+</tr>
+<tr>
+<td>4</td>
+<td>FP8 细粒度缩放与两级累加</td>
+<td>D1</td>
+</tr>
+<tr>
+<td>5</td>
+<td><code>split_emulate</code>：用 3xTF32、BF16x9 模拟 FP32</td>
+<td>D2</td>
+</tr>
+<tr>
+<td>6</td>
+<td><code>cond_rescale</code> 削减工作量；FFMA 控制位如何被编译器吸收</td>
+<td>D4、D3</td>
+</tr>
+</tbody>
+</table></div>
+<h3 id="第-7-讲--算子融合h100">第 7 讲 · 算子融合（H100）<a class="anchor" href="#第-7-讲--算子融合h100" aria-label="本节链接">#</a></h3>
+<p><strong>目标：</strong> 学会给融合方案记访存账，判断什么时候值得融合；用等变线性层比较两种多路融合方案。<strong>主线算子：</strong> GEMM + 归约、背靠背 GEMM、等变线性层。</p>
+<div class="tscroll"><table>
+<thead>
+<tr>
+<th>小节</th>
+<th>内容</th>
+<th>对应</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1</td>
+<td>访存量记账：融合前后的显存往返与收益估算</td>
+<td>基础项</td>
+</tr>
+<tr>
+<td>2</td>
+<td>epilogue 融合：把归约并入 GEMM 的 epilogue</td>
+<td>E2</td>
+</tr>
+<tr>
+<td>3</td>
+<td><code>b2b_gemm</code>：背靠背 GEMM，中间结果不落显存</td>
+<td>E3</td>
+</tr>
+<tr>
+<td>4</td>
+<td>等变线性层：FPA 与 K-Concat 两种多路融合方案</td>
+<td>E1</td>
+</tr>
+</tbody>
+</table></div>
+<h3 id="第-8-讲--amd-与海光-dcumi210--dcu">第 8 讲 · AMD 与海光 DCU（MI210 / DCU）<a class="anchor" href="#第-8-讲--amd-与海光-dcumi210--dcu" aria-label="本节链接">#</a></h3>
+<p><strong>目标：</strong> 把前几讲的思路迁移到另一套硬件和工具链上，并看清编译器与手写之间的分工。<strong>主线算子：</strong> HIP GEMM 与 Flash Attention。能否实测取决于能不能用上相应的机器。</p>
+<div class="tscroll"><table>
+<thead>
+<tr>
+<th>小节</th>
+<th>内容</th>
+<th>对应</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1</td>
+<td>CDNA 与 DCU 架构：64 线程的 wavefront、LDS、MFMA、VGPR，逐项对照<a href="lecture-1-sgemm.html#c3-以-a100-为例看-ampere-架构">第 1 讲附录 C3</a>的 A100；HIP 与 ROCm 工具链</td>
+<td>基础项</td>
+</tr>
+<tr>
+<td>2</td>
+<td>异步拷贝（搬运不占 VGPR）与用 <code>idxen</code> 调 cache 窗口</td>
+<td>F1、F2</td>
+</tr>
+<tr>
+<td>3</td>
+<td>LDS 的列主序加载、alt 写回与 swizzle 排布；LDS 三级流水与 KV 预取</td>
+<td>F3、F4</td>
+</tr>
+<tr>
+<td>4</td>
+<td>寄存器流水级、K 循环展开、wave 分工与 mmac 优先级</td>
+<td>F5、F6、F7</td>
+</tr>
+<tr>
+<td>5</td>
+<td>寄存器节省五条：编译 PASS 补了 LLVM 没做的哪些事</td>
+<td>F8</td>
+</tr>
+<tr>
+<td>6</td>
+<td>因果调度；MI300 的 XCD 重映射</td>
+<td>F9、F10</td>
+</tr>
+</tbody>
+</table></div>
+<h3 id="第-9-讲--blackwell-与其他架构只讲原理">第 9 讲 · Blackwell 与其他架构（只讲原理）<a class="anchor" href="#第-9-讲--blackwell-与其他架构只讲原理" aria-label="本节链接">#</a></h3>
+<p><strong>目标：</strong> 了解没有硬件可测的新特性，各配一个能做的替代演示。</p>
+<div class="tscroll"><table>
+<thead>
+<tr>
+<th>小节</th>
+<th>内容</th>
+<th>对应</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1</td>
+<td>2-CTA UMMA、<code>tcgen05</code> 与 TMEM；与 H100 的 warp specialization 对照</td>
+<td>G1</td>
+</tr>
+<tr>
+<td>2</td>
+<td>Cluster Launch Control：运行时的 tile 分派，与 stream-K 对照</td>
+<td>G2</td>
+</tr>
+<tr>
+<td>3</td>
+<td><code>seesaw</code> 调度与 <code>dsm_crossover</code>；在 H100 上做简化的 DSMEM 实验</td>
+<td>G3、G4</td>
+</tr>
+<tr>
+<td>4</td>
+<td>昇腾 1C2V 顺序管线：顺序管线与动态 SIMT 的执行模型差异</td>
+<td>G5</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="4-顺序与硬件"><span class="secno">4</span>顺序与硬件<a class="anchor" href="#4-顺序与硬件" aria-label="本节链接">#</a></h2>
+<p>第 1、2 讲已经完成。前三讲沿着 GEMM 一路往下走，从 FP32 到 Tensor Core，再到 Hopper，每一讲都从上一讲留下的问题出发。第 4 讲换到访存受限的一端，与前三讲在 Roofline 两头形成对照。第 5 到第 7 讲讨论跨算子的问题，可以按目标算子调整顺序。第 8、9 讲视硬件情况安排。</p>
+<div class="tscroll"><table>
+<thead>
+<tr>
+<th>硬件</th>
+<th>用在哪几讲</th>
+<th>说明</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>A100（sm_80）</td>
+<td>第 1、2、4、5 讲</td>
+<td>普通用户可以运行 NCU</td>
+</tr>
+<tr>
+<td>H100（sm_90a）</td>
+<td>第 3、5、6、7 讲</td>
+<td>TMA、WGMMA、cluster、FP8 都需要它</td>
+</tr>
+<tr>
+<td>RTX 5090（sm_120）</td>
+<td>第 6 讲</td>
+<td>那台机器的普通用户不能运行 NCU，只能编译和跑分；sm_120 没有 <code>tcgen05</code> 与 TMEM，开工前要先验证</td>
+</tr>
+<tr>
+<td>MI210 / 海光 DCU</td>
+<td>第 8 讲</td>
+<td>取决于能不能用上</td>
+</tr>
+<tr>
+<td>B200 / GB200（sm_100）</td>
+<td>第 9 讲</td>
+<td>没有硬件，只讲原理</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="附录-a优化点编号对照"><span class="secno">附录A</span>优化点编号对照<a class="anchor" href="#附录-a优化点编号对照" aria-label="本节链接">#</a></h2>
+<div class="tscroll"><table>
+<thead>
+<tr>
+<th>编号</th>
+<th>优化点</th>
+<th>讲次</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>A1</td>
+<td>全局访存合并</td>
+<td>1</td>
+</tr>
+<tr>
+<td>A2</td>
+<td>向量化访存</td>
+<td>1</td>
+</tr>
+<tr>
+<td>A3</td>
+<td>shared memory 分块</td>
+<td>1</td>
+</tr>
+<tr>
+<td>A4</td>
+<td>bank conflict：padding 与 swizzle</td>
+<td>1</td>
+</tr>
+<tr>
+<td>A5</td>
+<td>寄存器分块（外积）</td>
+<td>1</td>
+</tr>
+<tr>
+<td>A6</td>
+<td>Tensor Core：WMMA → <code>mma.sync</code></td>
+<td>2（已完成）</td>
+</tr>
+<tr>
+<td>A7</td>
+<td>双缓冲与 <code>cp.async</code> 多级流水</td>
+<td>2（已完成）</td>
+</tr>
+<tr>
+<td>A8</td>
+<td>TMA + mbarrier + warp specialization</td>
+<td>3</td>
+</tr>
+<tr>
+<td>A9</td>
+<td>ping-pong 与 cooperative，epilogue 重叠</td>
+<td>3</td>
+</tr>
+<tr>
+<td>A10</td>
+<td>persistent kernel 与 tile 光栅化</td>
+<td>3</td>
+</tr>
+<tr>
+<td>B1</td>
+<td>访存在途量（Little 定律）</td>
+<td>4</td>
+</tr>
+<tr>
+<td>B2</td>
+<td>warp shuffle 归约</td>
+<td>4</td>
+</tr>
+<tr>
+<td>B3</td>
+<td>online softmax</td>
+<td>4</td>
+</tr>
+<tr>
+<td>B4</td>
+<td>长归约链的 TILE_K 精度-性能权衡</td>
+<td>6</td>
+</tr>
+<tr>
+<td>B5</td>
+<td><code>exp_emulate</code></td>
+<td>4</td>
+</tr>
+<tr>
+<td>C1</td>
+<td>split-K</td>
+<td>5</td>
+</tr>
+<tr>
+<td>C2</td>
+<td>stream-K</td>
+<td>5</td>
+</tr>
+<tr>
+<td>C3</td>
+<td>波次量化与非 2 的幂 tile</td>
+<td>5</td>
+</tr>
+<tr>
+<td>C4</td>
+<td>tile 大小、复用与末轮的拉扯</td>
+<td>5</td>
+</tr>
+<tr>
+<td>C5</td>
+<td><code>swap_ab</code></td>
+<td>5</td>
+</tr>
+<tr>
+<td>C6</td>
+<td>split-KV 与 combine</td>
+<td>5</td>
+</tr>
+<tr>
+<td>C7</td>
+<td><code>lpt</code> 降序发射</td>
+<td>5</td>
+</tr>
+<tr>
+<td>D1</td>
+<td>FP8 细粒度缩放与两级累加</td>
+<td>6</td>
+</tr>
+<tr>
+<td>D2</td>
+<td><code>split_emulate</code></td>
+<td>6</td>
+</tr>
+<tr>
+<td>D3</td>
+<td>FFMA 的 yield、reuse 控制位</td>
+<td>6</td>
+</tr>
+<tr>
+<td>D4</td>
+<td><code>cond_rescale</code> 与 skip-scale</td>
+<td>6</td>
+</tr>
+<tr>
+<td>E1</td>
+<td>多路 GEMM 融合：FPA 与 K-Concat</td>
+<td>7</td>
+</tr>
+<tr>
+<td>E2</td>
+<td>epilogue 融合</td>
+<td>7</td>
+</tr>
+<tr>
+<td>E3</td>
+<td><code>b2b_gemm</code></td>
+<td>7</td>
+</tr>
+<tr>
+<td>E4</td>
+<td>TMA multicast 与 DSMEM 共享</td>
+<td>3</td>
+</tr>
+<tr>
+<td>F1</td>
+<td><code>cp_async</code> 异步拷贝</td>
+<td>8</td>
+</tr>
+<tr>
+<td>F2</td>
+<td><code>idxen</code> 改 cache 窗口</td>
+<td>8</td>
+</tr>
+<tr>
+<td>F3</td>
+<td><code>ds_read_m32x16</code> 加 LDS swizzle</td>
+<td>8</td>
+</tr>
+<tr>
+<td>F4</td>
+<td>LDS 三级流水与 KV 预取</td>
+<td>8</td>
+</tr>
+<tr>
+<td>F5</td>
+<td>寄存器流水级与阶梯等待</td>
+<td>8</td>
+</tr>
+<tr>
+<td>F6</td>
+<td>K 循环展开</td>
+<td>8</td>
+</tr>
+<tr>
+<td>F7</td>
+<td>wave 分工与 mmac 优先级</td>
+<td>8</td>
+</tr>
+<tr>
+<td>F8</td>
+<td>寄存器节省五条</td>
+<td>8</td>
+</tr>
+<tr>
+<td>F9</td>
+<td>因果调度</td>
+<td>8</td>
+</tr>
+<tr>
+<td>F10</td>
+<td><code>xcd_remap</code></td>
+<td>8</td>
+</tr>
+<tr>
+<td>G1</td>
+<td><code>umma_2cta</code>、<code>tcgen05</code>、TMEM</td>
+<td>9</td>
+</tr>
+<tr>
+<td>G2</td>
+<td>Cluster Launch Control</td>
+<td>9</td>
+</tr>
+<tr>
+<td>G3</td>
+<td><code>seesaw</code> 调度</td>
+<td>9</td>
+</tr>
+<tr>
+<td>G4</td>
+<td><code>dsm_crossover</code></td>
+<td>9</td>
+</tr>
+<tr>
+<td>G5</td>
+<td>昇腾 1C2V 顺序管线</td>
+<td>9</td>
+</tr>
+</tbody>
+</table></div>
+<style>
+/* 本页的进度图。颜色只用站点的 token，外加经过色盲校验的标记蓝。 */
+:root{--viz-acc:#1c5cab;--viz-acc-wash:#e8f0fa}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--viz-acc:#3987e5;--viz-acc-wash:#1c2a3b}}
+:root[data-theme="dark"]{--viz-acc:#3987e5;--viz-acc-wash:#1c2a3b}
+.doc .fig{margin:2rem 0 1.8rem}
+.fig figcaption{max-width:34rem;margin:.8rem auto 0;font-family:var(--font-sans);font-size:.84rem;line-height:1.7;color:var(--ink-2)}
+.map{display:grid;grid-template-columns:auto minmax(0,1fr);gap:.55rem 1rem;align-items:center;max-width:36rem;margin:0 auto;font-family:var(--font-sans)}
+.map>div{display:contents}
+.map .lbl{font-size:.84rem;color:var(--ink-2);white-space:nowrap}
+.map .chips{display:flex;flex-wrap:wrap;gap:4px}
+.map i,.map-key i{font-style:normal;display:grid;place-items:center;border-radius:4px;background:var(--viz-acc-wash);color:var(--ink-2)}
+.map i{width:2.2rem;height:1.6rem;font-size:.7rem;font-weight:600;font-variant-numeric:tabular-nums}
+.map i.done,.map-key i.done{background:var(--viz-acc);color:#fff}
+.map i.theory,.map-key i.theory{background:var(--raised);color:var(--muted);box-shadow:inset 0 0 0 1px var(--line)}
+.map-key{display:flex;flex-wrap:wrap;justify-content:center;gap:.4rem 1.2rem;max-width:34rem;margin:1rem auto 0;font-family:var(--font-sans);font-size:.78rem;color:var(--ink-2)}
+.map-key span{display:inline-flex;align-items:center;gap:.4rem}
+.map-key i{width:.85rem;height:.85rem}
+@media (max-width:520px){.map{grid-template-columns:minmax(0,1fr);gap:.3rem}.map .lbl{margin-top:.5rem}}
+</style>
+
+    </div>
+    <footer class="doc-end"><nav class="pager" aria-label="相邻讲次"><a class="next" href="lecture-1-sgemm.html"><span>下一篇</span>第 1 讲 · SGEMM 从零优化：六轮迭代，从 1.5% 到 83% 峰值</a></nav></footer>
+  </main>
+</div>
+<div class="scrim" id="scrim" hidden></div>
+<a class="totop" href="#top" aria-label="回到顶部"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 10 8 5.5l4.5 4.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></a>
+<script src="site.js?v=202612150126"></script>
+</body></html>
