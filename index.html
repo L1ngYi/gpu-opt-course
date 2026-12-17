@@ -7,7 +7,7 @@
 <meta name="theme-color" content="#1a1a19" media="(prefers-color-scheme: dark)">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%231c5cab'/%3E%3Cpath d='M10 9h12M10 15h12M10 21h8' stroke='white' stroke-width='2.4' stroke-linecap='round'/%3E%3C/svg%3E">
 <script>var d=document.documentElement;try{var s=localStorage,t=s.getItem('reports-theme'),m=s.getItem('reports-measure');if(t==='light'||t==='dark')d.setAttribute('data-theme',t);if(m==='wide')d.setAttribute('data-measure','wide')}catch(e){}</script>
-<link rel="stylesheet" href="site.css?v=202612150126">
+<link rel="stylesheet" href="site.css?v=202612180056">
 <title>GPU Kernel 优化课程</title>
 </head><body>
 <main class="index">
@@ -15,7 +15,7 @@
     <div class="mh-text">
       <p class="eyebrow">GPU KERNEL OPTIMIZATION</p>
       <h1>GPU Kernel 优化课程</h1>
-      <p class="sub">共 3 篇 · 最近更新 2026-12-15</p>
+      <p class="sub">共 3 篇 · 最近更新 2026-12-18</p>
     </div>
     <div class="mh-tools">
       <div class="filter"><svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="7" cy="7" r="4.75" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="m10.5 10.5 3 3" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg><input id="q" type="search" placeholder="搜索标题或摘要" autocomplete="off" aria-label="搜索讲稿"></div>
@@ -25,10 +25,10 @@
   <ul class="reports">
 <li class="report featured" data-search="GPU Kernel 优化系列 · 课程大纲 从矩阵乘开始，九讲依次讨论访存、计算、调度、精度与融合。前两讲已完成，可以对照代码和实测数据逐轮复现。 GPU优化课程大纲.md"><div class="r-kicker"><time datetime="2026-12-14">2026-12-14</time><span>约 8 分钟</span></div><h2><a href="syllabus.html">GPU Kernel 优化系列 · 课程大纲</a></h2><p>从矩阵乘开始，九讲依次讨论访存、计算、调度、精度与融合。前两讲已完成，可以对照代码和实测数据逐轮复现。</p><ol class="r-secs" style="--rows:2"><li><span class="n">1</span>这门课怎么上</li><li><span class="n">2</span>进度一览</li><li><span class="n">3</span>各讲安排</li><li><span class="n">4</span>顺序与硬件</li></ol></li>
 <li class="report" data-search="第 1 讲 · SGEMM 从零优化：六轮迭代，从 1.5% 到 83% 峰值 这是 GPU kernel 优化系列的第一讲，写给刚接触 CUDA 的同学。我们从最朴素的矩阵乘法写起，在 A100 上按&quot;写代码 → 测性能与精度 → NCU profile → 诊断 → 记录&quot;的循环迭代六轮，把 4096³ 的 FP32 矩阵乘从 0.29 TFLOPS 推到 16.3 TFLOPS，达到峰值的 83.5%、cuBLAS 的 85.5%。每一轮都先讲这一步需要的硬件知识，再用 profiler 的数据决定下一步做什么。最后一轮是一个被实验推翻的假设，它把我们引向第二讲。 第1讲-SGEMM从零优化.md"><div class="r-kicker"><time datetime="2026-12-14">2026-12-14</time><span>约 121 分钟</span></div><h2><a href="lecture-1-sgemm.html">第 1 讲 · SGEMM 从零优化：六轮迭代，从 1.5% 到 83% 峰值</a></h2><p>这是 GPU kernel 优化系列的第一讲，写给刚接触 CUDA 的同学。我们从最朴素的矩阵乘法写起，在 A100 上按&quot;写代码 → 测性能与精度 → NCU profile → 诊断 → 记录&quot;的循环迭代六轮，把 4096³ 的 FP32 矩阵乘从 0.29 TFLOPS 推到 16.3 TFLOPS，达到峰值的 83.5%、cuBL…</p></li>
-<li class="report" data-search="第 2 讲 · 让搬运和计算重叠：双缓冲、cp.async 与 Tensor Core 这是 GPU kernel 优化系列的第二讲，接着第 1 讲往下走。上一讲最后把问题定在一句话上：K5 的 warp 在等全局内存，搬运和计算没有重叠。这一讲先用双缓冲把这个洞补上，把 4096³ 的 FP32 矩阵乘从 16.3 推到 17.6 TFLOPS（峰值的 90.4%，cuBLAS 的 92.6%）；接着换一套计算单元，用 Tensor Core 重写成 FP16 的矩阵乘，从 18 TFLOPS 一路做到 149 TFLOPS。中间有一次失败的尝试：同一条 cp.async 指令，在 FP32 版本上让程序慢了 17%，在 FP16 版本上却带来 2.1 倍提速——为什么，是这一讲最值得看的地方。 第2讲-TensorCore与异步流水.md"><div class="r-kicker"><span class="tag new">最新</span><time datetime="2026-12-15">2026-12-15</time><span>约 74 分钟</span></div><h2><a href="lecture-2-tensorcore.html">第 2 讲 · 让搬运和计算重叠：双缓冲、cp.async 与 Tensor Core</a></h2><p>这是 GPU kernel 优化系列的第二讲，接着第 1 讲往下走。上一讲最后把问题定在一句话上：K5 的 warp 在等全局内存，搬运和计算没有重叠。这一讲先用双缓冲把这个洞补上，把 4096³ 的 FP32 矩阵乘从 16.3 推到 17.6 TFLOPS（峰值的 90.4%，cuBLAS 的 92.6%）；接着换一套计算单元，用 T…</p></li>
+<li class="report" data-search="第 2 讲 · 让搬运和计算重叠：双缓冲、cp.async 与 Tensor Core 这是 GPU kernel 优化系列的第二讲，接着第 1 讲往下走。上一讲最后把问题定在一句话上：K5 的 warp 在等全局内存，搬运和计算没有重叠。这一讲先用双缓冲把这个洞补上，把 4096³ 的 FP32 矩阵乘从 16.3 推到 17.6 TFLOPS（峰值的 90.4%，cuBLAS 的 92.6%）；接着换一套计算单元，用 Tensor Core 重写成 FP16 的矩阵乘，从 18 TFLOPS 一路做到 149 TFLOPS。中间有一次失败的尝试：同一条 cp.async 指令，在 FP32 版本上让程序慢了 17%，在 FP16 版本上却带来 2.1 倍提速——为什么，是这一讲最值得看的地方。 第2讲-TensorCore与异步流水.md"><div class="r-kicker"><span class="tag new">最新</span><time datetime="2026-12-18">2026-12-18</time><span>约 76 分钟</span></div><h2><a href="lecture-2-tensorcore.html">第 2 讲 · 让搬运和计算重叠：双缓冲、cp.async 与 Tensor Core</a></h2><p>这是 GPU kernel 优化系列的第二讲，接着第 1 讲往下走。上一讲最后把问题定在一句话上：K5 的 warp 在等全局内存，搬运和计算没有重叠。这一讲先用双缓冲把这个洞补上，把 4096³ 的 FP32 矩阵乘从 16.3 推到 17.6 TFLOPS（峰值的 90.4%，cuBLAS 的 92.6%）；接着换一套计算单元，用 T…</p></li>
   </ul>
   <p class="empty" id="empty" hidden>没有匹配的内容</p>
-  <footer class="site-foot"><span>GPU Kernel 优化课程</span><span>生成于 2026-12-15 01:26</span></footer>
+  <footer class="site-foot"><span>GPU Kernel 优化课程</span><span>生成于 2026-12-18 00:56</span></footer>
 </main>
-<script src="site.js?v=202612150126"></script>
+<script src="site.js?v=202612180056"></script>
 </body></html>
